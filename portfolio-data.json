@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-18T09:16:35.944Z",
+  "updatedAt": "2026-12-03T10:55:02.015Z",
   "paperAccount": {
     "startingCapital": 50000,
     "cashBalance": 50000
@@ -355,6 +355,94 @@
       "sector": "Financial Services",
       "addedDate": "2026-11-18",
       "addedPrice": 349.8,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e6pd7qw17l",
+      "symbol": "JYOTICNC",
+      "name": "Jyoti CNC Automation",
+      "sector": "Capital Goods",
+      "addedDate": "2026-12-03",
+      "addedPrice": 1132.7,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e7af2r0dyj",
+      "symbol": "WOCKPHARMA",
+      "name": "Wockhardt",
+      "sector": "Healthcare",
+      "addedDate": "2026-12-03",
+      "addedPrice": 2445.2,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e7hg12evxn",
+      "symbol": "SHYAMMETL",
+      "name": "Shyam Metalics and Energy",
+      "sector": "Capital Goods",
+      "addedDate": "2026-12-03",
+      "addedPrice": 1390.2,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e7o997u6zj",
+      "symbol": "BOSCHLTD",
+      "name": "Bosch",
+      "sector": "Automobile and Auto Components",
+      "addedDate": "2026-12-03",
+      "addedPrice": 53800,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e7w15qgz72",
+      "symbol": "IGIL",
+      "name": "International Gemological Institute",
+      "sector": "Services",
+      "addedDate": "2026-12-03",
+      "addedPrice": 470.95,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7e85cst58f4",
+      "symbol": "HAL",
+      "name": "Hindustan Aeronautics",
+      "sector": "Capital Goods",
+      "addedDate": "2026-12-03",
+      "addedPrice": 5410,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7ftg0qabxfc",
+      "symbol": "ZENTEC",
+      "name": "Zen Technologies",
+      "sector": "Capital Goods",
+      "addedDate": "2026-12-03",
+      "addedPrice": 1909.3,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mx7ftzvhtswcr",
+      "symbol": "FEDERALBNK",
+      "name": "Federal Bank",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-03",
+      "addedPrice": 363,
       "manualPrice": null,
       "priceUpdatedAt": null,
       "notes": ""
