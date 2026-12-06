@@ -27,6 +27,7 @@ YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?ra
 OUTPUT_FILE = "momentum-picks.json"
 NUM_PICKS = 15
 MAX_WORKERS = 12
+YAHOO_REQUEST_TIMEOUT = 12
 NSE_REQUEST_TIMEOUT = 8
 NSE_WARM_UP_RETRIES = 1
 NSE_BHAVCOPY_RETRIES = 1
@@ -630,14 +631,14 @@ def build_pick(meta: Dict[str, str], metrics: Dict[str, Any]) -> Dict[str, Any]:
 
 def screen_one(meta: Dict[str, str], bhavcopy_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
     symbol = yahoo_symbol(meta["symbol"])
-    long_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="1y"), timeout=20)
+    long_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="1y"), timeout=YAHOO_REQUEST_TIMEOUT)
     # A short-range request is fetched alongside the 1y history request and
     # merged in - see merge_raw_candles() for why this is necessary (the
     # long-range endpoint can lag a session or more behind). If this second
     # call fails for any reason we still proceed on the long-range data alone
     # rather than dropping the symbol entirely.
     try:
-        short_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="5d"), timeout=20)
+        short_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="5d"), timeout=YAHOO_REQUEST_TIMEOUT)
     except Exception:
         short_raw = {}
     raw = merge_raw_candles(long_raw, short_raw)
@@ -688,7 +689,7 @@ def main() -> None:
             except Exception as exc:
                 print(f"skip {meta['symbol']}: {exc}")
 
-            if index % 50 == 0:
+            if index % 25 == 0 or index == len(universe):
                 print(f"screened {index}/{len(universe)}; candidates={len(picks)}")
 
     # If strict structure filtering produces too few candidates on a quieter day,
