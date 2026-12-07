@@ -795,6 +795,10 @@
     "name": "HEG Advanced Materials",
     "sector": "Capital Goods"
   },
+  "HFCL": {
+    "name": "HFCL",
+    "sector": "Telecommunication"
+  },
   "HAVELLS": {
     "name": "Havells India",
     "sector": "Consumer Durables"
