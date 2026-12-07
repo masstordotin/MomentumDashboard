@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T10:55:02.015Z",
+  "updatedAt": "2026-12-07T14:38:59.683Z",
   "paperAccount": {
     "startingCapital": 50000,
     "cashBalance": 50000
@@ -443,6 +443,105 @@
       "sector": "Financial Services",
       "addedDate": "2026-12-03",
       "addedPrice": 363,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddfjx9w50nh",
+      "symbol": "FLUOROCHEM",
+      "name": "Gujarat Fluorochemicals",
+      "sector": "Chemicals",
+      "addedDate": "2026-12-07",
+      "addedPrice": 5180,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddghnqydipl",
+      "symbol": "INOXINDIA",
+      "name": "INOX India",
+      "sector": "Capital Goods",
+      "addedDate": "2026-12-07",
+      "addedPrice": 2310.2,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddha2f0fvjf",
+      "symbol": "BANKINDIA",
+      "name": "Bank of India",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-07",
+      "addedPrice": 168.59,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddi2qnncyjj",
+      "symbol": "AXISBANK",
+      "name": "Axis Bank",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-07",
+      "addedPrice": 1443,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddipvnp1qe6",
+      "symbol": "LICHSGFIN",
+      "name": "LIC Housing Finance",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-07",
+      "addedPrice": 604,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddjg9xkn5ti",
+      "symbol": "GROWW",
+      "name": "Billionbrains Garage Ventures",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-07",
+      "addedPrice": 241.09,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddk6clc0b9b",
+      "symbol": "STARHEALTH",
+      "name": "Star Health and Allied Insurance Company",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-07",
+      "addedPrice": 589,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddkwl3t6t7f",
+      "symbol": "HCLTECH",
+      "name": "HCL Technologies",
+      "sector": "Information Technology",
+      "addedDate": "2026-12-07",
+      "addedPrice": 1438.8,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mxddlql9hr1zb",
+      "symbol": "MEDANTA",
+      "name": "Global Health",
+      "sector": "Healthcare",
+      "addedDate": "2026-12-07",
+      "addedPrice": 1464.1,
       "manualPrice": null,
       "priceUpdatedAt": null,
       "notes": ""
