@@ -11,12 +11,13 @@ import http.cookiejar
 import json
 import math
 import statistics
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen, build_opener, HTTPCookieProcessor
 
 
@@ -26,8 +27,11 @@ NSE_500_URL = "https://archives.nseindia.com/content/indices/ind_nifty500list.cs
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range_}&interval=1d"
 OUTPUT_FILE = "momentum-picks.json"
 NUM_PICKS = 15
-MAX_WORKERS = 12
+MAX_WORKERS = 6
 YAHOO_REQUEST_TIMEOUT = 12
+YAHOO_REQUEST_RETRIES = 4
+NSE_HISTORY_TIMEOUT = 20
+NSE_HISTORY_RETRIES = 3
 NSE_REQUEST_TIMEOUT = 8
 NSE_WARM_UP_RETRIES = 1
 NSE_BHAVCOPY_RETRIES = 1
@@ -40,6 +44,7 @@ NSE_BASE_URL = "https://www.nseindia.com"
 NSE_ARCHIVE_BASE_URL = "https://nsearchives.nseindia.com"
 NSE_LEGACY_ARCHIVE_BASE_URL = "https://archives.nseindia.com"
 SECURITY_BHAVCOPY_PATH_TEMPLATE = "/products/content/sec_bhavdata_full_{date}.csv"
+NSE_SECURITY_HISTORY_URL = "https://www.nseindia.com/api/historicalOR/generateSecurityWiseHistoricalData"
 # NSE fronts its data endpoints with bot detection that rejects requests
 # lacking cookies from a prior "normal" page visit. Walking these paths
 # first (discarding their bodies, keeping only the cookies) makes the
@@ -89,6 +94,8 @@ NSE_BROWSER_HEADERS = {
     "Connection": "keep-alive",
 }
 
+_NSE_THREAD_STATE = threading.local()
+
 
 def fetch_text(url: str, timeout: int = 30) -> str:
     req = Request(url, headers=HEADERS)
@@ -98,8 +105,17 @@ def fetch_text(url: str, timeout: int = 30) -> str:
 
 def fetch_json(url: str, timeout: int = 30) -> Dict[str, Any]:
     req = Request(url, headers=HEADERS)
-    with urlopen(req, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    for attempt in range(YAHOO_REQUEST_RETRIES):
+        try:
+            with urlopen(req, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except Exception:
+            if attempt == YAHOO_REQUEST_RETRIES - 1:
+                raise
+            # Yahoo occasionally resets connections under concurrent load.
+            # Back off before retrying so the next attempt is less likely to
+            # hit the same transient edge/server condition.
+            time.sleep(0.75 * (2 ** attempt))
 
 
 def ema(values: List[float], period: int) -> List[Optional[float]]:
@@ -380,6 +396,98 @@ def _warm_up_nse_session(opener, retries: int = NSE_WARM_UP_RETRIES, backoff_bas
     raise RuntimeError("NSE session warm-up failed on every path")
 
 
+def _nse_history_opener():
+    """Returns a cookie-bearing NSE opener scoped to the current worker."""
+    opener = getattr(_NSE_THREAD_STATE, "opener", None)
+    if opener is None:
+        cookie_jar = http.cookiejar.CookieJar()
+        opener = build_opener(HTTPCookieProcessor(cookie_jar))
+        _warm_up_nse_session(opener)
+        _NSE_THREAD_STATE.opener = opener
+    return opener
+
+
+def fetch_nse_history(symbol: str, lookback_days: int = 370) -> Dict[str, Any]:
+    """Fetches up to a year of official NSE daily OHLCV for one EQ symbol.
+
+    NSE's CSV history endpoint returns the whole requested range in one
+    response when csv=true. Convert it to the Yahoo-chart-shaped structure
+    used by the existing candle cleaning and screening code.
+    """
+    end_day = (datetime.now(timezone.utc) + IST_OFFSET).date()
+    start_day = end_day - timedelta(days=lookback_days)
+    params = urlencode({
+        "from": start_day.strftime("%d-%m-%Y"),
+        "to": end_day.strftime("%d-%m-%Y"),
+        "symbol": symbol,
+        "type": "priceVolumeDeliverable",
+        "series": "EQ",
+        "csv": "true",
+    })
+    url = f"{NSE_SECURITY_HISTORY_URL}?{params}"
+    last_error: Optional[Exception] = None
+
+    for attempt in range(NSE_HISTORY_RETRIES):
+        try:
+            req = Request(url, headers={**NSE_BROWSER_HEADERS, "Accept": "text/csv,*/*"})
+            with _nse_history_opener().open(req, timeout=NSE_HISTORY_TIMEOUT) as response:
+                content = response.read().decode("utf-8-sig", errors="replace")
+
+            rows = csv.DictReader(StringIO(content))
+            timestamps: List[int] = []
+            closes: List[float] = []
+            highs: List[float] = []
+            lows: List[float] = []
+            volumes: List[float] = []
+
+            def number(row: Dict[str, str], key: str) -> float:
+                return float((row.get(key) or "0").replace(",", "").strip())
+
+            for raw_row in rows:
+                row = {(key or "").strip(): (value or "").strip() for key, value in raw_row.items()}
+                if row.get("Series", "").upper() != "EQ":
+                    continue
+                try:
+                    day = datetime.strptime(row["Date"], "%d-%b-%Y")
+                    close = number(row, "Close Price")
+                    high = number(row, "High Price")
+                    low = number(row, "Low Price")
+                    volume = number(row, "Total Traded Quantity")
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if close <= 0 or high <= 0 or low <= 0 or volume <= 0:
+                    continue
+
+                market_open_ist = day.replace(hour=9, minute=15)
+                epoch = int((market_open_ist - IST_OFFSET).replace(tzinfo=timezone.utc).timestamp())
+                timestamps.append(epoch)
+                closes.append(close)
+                highs.append(high)
+                lows.append(low)
+                volumes.append(volume)
+
+            if not timestamps:
+                raise ValueError("NSE history returned no usable EQ candles")
+            order = sorted(range(len(timestamps)), key=timestamps.__getitem__)
+            return {
+                "chart": {"result": [{
+                    "timestamp": [timestamps[i] for i in order],
+                    "indicators": {"quote": [{
+                        "close": [closes[i] for i in order],
+                        "high": [highs[i] for i in order],
+                        "low": [lows[i] for i in order],
+                        "volume": [volumes[i] for i in order],
+                    }]},
+                }]}
+            }
+        except Exception as exc:
+            last_error = exc
+            if attempt < NSE_HISTORY_RETRIES - 1:
+                time.sleep(1.0 * (2 ** attempt))
+
+    raise RuntimeError(f"NSE history failed after {NSE_HISTORY_RETRIES} attempts: {last_error}")
+
+
 def fetch_bhavcopy(max_lookback_days: int = 7, retries: int = NSE_BHAVCOPY_RETRIES, backoff_base: float = 2.0) -> Optional[Dict[str, Dict[str, Any]]]:
     """Fetches NSE's official end-of-day bhavcopy - the exchange's own
     settlement file with every listed security's OHLC/volume for one trading
@@ -391,8 +499,8 @@ def fetch_bhavcopy(max_lookback_days: int = 7, retries: int = NSE_BHAVCOPY_RETRI
     Tries today's IST date first, then steps backward to cover weekends/
     holidays/not-yet-published files, up to max_lookback_days. Every network
     call is retried with backoff. Returns None - never raises - on total
-    failure, so a run can fall back to Yahoo-only data instead of losing the
-    whole screen: NSE is known to intermittently block datacenter/CI IPs
+    failure, so per-symbol NSE history and then Yahoo can still supply the
+    screen: NSE is known to intermittently block datacenter/CI IPs
     even with a correct session warm-up, and this must not be fatal.
     """
     cookie_jar = http.cookiejar.CookieJar()
@@ -408,7 +516,7 @@ def fetch_bhavcopy(max_lookback_days: int = 7, retries: int = NSE_BHAVCOPY_RETRI
             if attempt < retries - 1:
                 time.sleep(backoff_base * (2 ** attempt))
     if not warmed_up:
-        print("bhavcopy: could not establish an NSE session after retries - falling back to Yahoo-only data")
+        print("bhavcopy: could not establish an NSE session; per-symbol history and Yahoo fallback remain available")
         return None
 
     today_ist = (datetime.now(timezone.utc) + IST_OFFSET).date()
@@ -462,7 +570,7 @@ def fetch_bhavcopy(max_lookback_days: int = 7, retries: int = NSE_BHAVCOPY_RETRI
             return result
         # empty/unparseable file for this date - try an earlier one
 
-    print(f"bhavcopy: no usable file found in the last {max_lookback_days} days - falling back to Yahoo-only data")
+    print(f"bhavcopy: no usable file found in the last {max_lookback_days} days; per-symbol history and Yahoo fallback remain available")
     return None
 
 
@@ -630,33 +738,32 @@ def build_pick(meta: Dict[str, str], metrics: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def screen_one(meta: Dict[str, str], bhavcopy_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
-    symbol = yahoo_symbol(meta["symbol"])
-    long_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="1y"), timeout=YAHOO_REQUEST_TIMEOUT)
-    # A short-range request is fetched alongside the 1y history request and
-    # merged in - see merge_raw_candles() for why this is necessary (the
-    # long-range endpoint can lag a session or more behind). If this second
-    # call fails for any reason we still proceed on the long-range data alone
-    # rather than dropping the symbol entirely.
     try:
-        short_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="5d"), timeout=YAHOO_REQUEST_TIMEOUT)
-    except Exception:
-        short_raw = {}
-    raw = merge_raw_candles(long_raw, short_raw)
+        raw = fetch_nse_history(meta["symbol"])
+        history_source = "NSE"
+    except Exception as nse_exc:
+        symbol = yahoo_symbol(meta["symbol"])
+        try:
+            long_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="1y"), timeout=YAHOO_REQUEST_TIMEOUT)
+        except Exception as yahoo_exc:
+            raise RuntimeError(f"NSE history failed ({nse_exc}); Yahoo history failed ({yahoo_exc})") from yahoo_exc
+        try:
+            short_raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol, range_="5d"), timeout=YAHOO_REQUEST_TIMEOUT)
+        except Exception:
+            short_raw = {}
+        raw = merge_raw_candles(long_raw, short_raw)
+        history_source = "Yahoo"
 
     bhav_row = (bhavcopy_map or {}).get(meta["symbol"])
     bhav_day = bhav_row["asOf"][:10] if bhav_row else None
 
-    # See _drop_unconfirmed_today() - the short-range fetch above can include
-    # today's still-forming intraday bar during live market hours, which is
-    # not a real completed session and must never be scored as one.
-    today_ist_str = (datetime.now(timezone.utc) + IST_OFFSET).date().isoformat()
-    raw = _drop_unconfirmed_today(raw, today_ist_str, bhav_day)
-
-    # NSE's own bhavcopy, when available, is the actual source of truth for
-    # the latest close - override whatever Yahoo has for that day (or add it
-    # if Yahoo is missing it entirely).
-    if bhav_row:
-        raw = merge_raw_candles(raw, _bhav_row_to_raw(bhav_row), override=True)
+    if history_source == "Yahoo":
+        # Yahoo's short-range fetch can include today's still-forming bar.
+        today_ist_str = (datetime.now(timezone.utc) + IST_OFFSET).date().isoformat()
+        raw = _drop_unconfirmed_today(raw, today_ist_str, bhav_day)
+        # NSE bhavcopy overrides Yahoo for the latest settled close.
+        if bhav_row:
+            raw = merge_raw_candles(raw, _bhav_row_to_raw(bhav_row), override=True)
 
     candles = clean_candles(raw)
     if not candles:
@@ -671,9 +778,8 @@ def screen_one(meta: Dict[str, str], bhavcopy_map: Optional[Dict[str, Dict[str, 
 def main() -> None:
     universe = get_universe()
 
-    # Fetched once for the whole universe (bhavcopy is a single file covering
-    # every listed security), not per-symbol. None if NSE couldn't be reached
-    # - screen_one() falls back to Yahoo-only data per-symbol in that case.
+    # Shared latest-close data is available if an individual NSE history
+    # request falls back to Yahoo and needs an authoritative close overlay.
     bhavcopy_map = fetch_bhavcopy()
 
     picks: List[Dict[str, Any]] = []

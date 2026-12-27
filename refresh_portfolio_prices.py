@@ -7,8 +7,9 @@ paper trades). This is what lets the Portfolio tab show a moving "current
 price" for stocks that aren't in that day's momentum-picks.json screen -
 without it, those prices are frozen at whatever was typed in when added.
 
-Uses only the Python standard library, the same Yahoo Finance chart endpoint
-refresh_momentum_picks.py already relies on - no API key required.
+Uses NSE's official daily bhavcopy for the latest settled close, then Yahoo
+Finance as a per-symbol fallback for symbols missing from that file. Both
+requests use Python's standard library and need no API key.
 
 Usage:
     python refresh_portfolio_prices.py
@@ -19,14 +20,19 @@ a one-off refresh.
 """
 
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from refresh_momentum_picks import fetch_bhavcopy
+
 PORTFOLIO_FILE = "portfolio-data.json"
 OUTPUT_FILE = "portfolio-prices.json"
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range_}&interval={interval}"
+YAHOO_REQUEST_RETRIES = 2
+YAHOO_REQUEST_TIMEOUT = 10
 
 # NSE trades in India Standard Time; every "asOf" date we stamp is anchored to
 # IST midnight (not left as a bare UTC-parsed date) so the label can't drift
@@ -41,8 +47,14 @@ HEADERS = {
 
 def fetch_json(url: str, timeout: int = 20) -> Dict[str, Any]:
     req = Request(url, headers=HEADERS)
-    with urlopen(req, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    for attempt in range(YAHOO_REQUEST_RETRIES):
+        try:
+            with urlopen(req, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except Exception:
+            if attempt == YAHOO_REQUEST_RETRIES - 1:
+                raise
+            time.sleep(0.75 * (2 ** attempt))
 
 
 def yahoo_symbol(nse_symbol: str) -> str:
@@ -71,24 +83,30 @@ def latest_close_with_date(raw: Dict[str, Any]) -> Tuple[Optional[float], Option
     return None, None
 
 
-def fetch_current_price(symbol: str) -> Tuple[Optional[float], Optional[str]]:
+def fetch_current_price(symbol: str) -> Tuple[Optional[float], Optional[str], Optional[str]]:
     """Tries recent intraday bars first (freshest during market hours),
     falls back to the most recent daily close (weekends/holidays/pre-open).
-    Returns (price, asOf) - asOf reflects the real date of whichever candle
-    was actually used, however far back that ends up being."""
+    Returns (price, asOf, error) - asOf reflects the real date of whichever
+    candle was actually used, however far back that ends up being. `error` is
+    populated only when neither Yahoo endpoint supplied a usable price."""
     symbol_q = yahoo_symbol(symbol)
     try:
-        raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol_q, range_="5d", interval="15m"))
+        raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol_q, range_="5d", interval="15m"), timeout=YAHOO_REQUEST_TIMEOUT)
         price, as_of = latest_close_with_date(raw)
         if price is not None:
-            return price, as_of
-    except Exception:
-        pass
+            return price, as_of, None
+    except Exception as exc:
+        intraday_error = str(exc)
+    else:
+        intraday_error = "Yahoo returned no intraday candles"
     try:
-        raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol_q, range_="10d", interval="1d"))
-        return latest_close_with_date(raw)
-    except Exception:
-        return None, None
+        raw = fetch_json(YAHOO_CHART_URL.format(symbol=symbol_q, range_="10d", interval="1d"), timeout=YAHOO_REQUEST_TIMEOUT)
+        price, as_of = latest_close_with_date(raw)
+        if price is not None:
+            return price, as_of, None
+        return None, None, "Yahoo returned no daily candles"
+    except Exception as exc:
+        return None, None, f"Yahoo failed (intraday: {intraday_error}; daily: {exc})"
 
 
 def collect_tracked_symbols(portfolio: Dict[str, Any]) -> List[str]:
@@ -124,15 +142,29 @@ def main() -> None:
     prices: Dict[str, Dict[str, Any]] = {}
     now_iso = datetime.now(timezone.utc).isoformat()
 
+    # NSE publishes one settlement file covering the full market. Fetch it
+    # once, instead of making hundreds of per-symbol requests to Yahoo.
+    nse_prices = fetch_bhavcopy(max_lookback_days=7, retries=2) or {}
+    try:
+        with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
+            previous_prices = json.load(f).get("prices", {})
+    except (FileNotFoundError, json.JSONDecodeError, AttributeError):
+        previous_prices = {}
+
     for symbol in symbols:
-        price, as_of = fetch_current_price(symbol)
+        nse_row = nse_prices.get(symbol)
+        if nse_row:
+            prices[symbol] = {"price": round(float(nse_row["close"]), 2), "asOf": nse_row["asOf"], "source": "NSE"}
+            continue
+
+        price, as_of, yahoo_error = fetch_current_price(symbol)
         if price is not None:
-            # as_of is the real trading-day date of the candle used; now_iso
-            # (script run time) is only a last-resort fallback if Yahoo's
-            # response didn't include a usable timestamp.
-            prices[symbol] = {"price": price, "asOf": as_of or now_iso}
+            prices[symbol] = {"price": price, "asOf": as_of or now_iso, "source": "Yahoo"}
+        elif symbol in previous_prices:
+            prices[symbol] = previous_prices[symbol]
+            print(f"stale {symbol}: kept previous price; {yahoo_error or 'no usable data from NSE or Yahoo'}")
         else:
-            print(f"skip {symbol}: no price data available")
+            print(f"skip {symbol}: no usable NSE or Yahoo price; {yahoo_error or 'NSE symbol not found'}")
 
     output = {"updatedAt": now_iso, "prices": prices}
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T14:38:59.683Z",
+  "updatedAt": "2026-12-27T07:35:22.111Z",
   "paperAccount": {
     "startingCapital": 50000,
     "cashBalance": 50000
@@ -542,6 +542,83 @@
       "sector": "Healthcare",
       "addedDate": "2026-12-07",
       "addedPrice": 1464.1,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j4gjyh1r6q",
+      "symbol": "TECHM",
+      "name": "Tech Mahindra",
+      "sector": "Information Technology",
+      "addedDate": "2026-12-27",
+      "addedPrice": 963.05,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j5kkhj2uqa",
+      "symbol": "AEGISVOPAK",
+      "name": "Aegis Vopak Terminals",
+      "sector": "Oil Gas & Consumable Fuels",
+      "addedDate": "2026-12-27",
+      "addedPrice": 307.05,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j6cwf290fw",
+      "symbol": "DRREDDY",
+      "name": "Dr. Reddy's Laboratories",
+      "sector": "Healthcare",
+      "addedDate": "2026-12-27",
+      "addedPrice": 1437,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j8q2nyyqk1",
+      "symbol": "PRIVISCL",
+      "name": "Privi Speciality Chemicals",
+      "sector": "Chemicals",
+      "addedDate": "2026-12-27",
+      "addedPrice": 3894.5,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j96eghc6oq",
+      "symbol": "PETRONET",
+      "name": "Petronet LNG",
+      "sector": "Oil Gas & Consumable Fuels",
+      "addedDate": "2026-12-27",
+      "addedPrice": 336.9,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5j9fofyqndw",
+      "symbol": "RBLBANK",
+      "name": "RBL Bank",
+      "sector": "Financial Services",
+      "addedDate": "2026-12-27",
+      "addedPrice": 416.8,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_my5ja069p3fve",
+      "symbol": "GAIL",
+      "name": "GAIL (India)",
+      "sector": "Oil Gas & Consumable Fuels",
+      "addedDate": "2026-12-27",
+      "addedPrice": 196.41,
       "manualPrice": null,
       "priceUpdatedAt": null,
       "notes": ""

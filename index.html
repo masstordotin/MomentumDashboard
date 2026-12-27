@@ -43,10 +43,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}a{text-decoration:none;color:inherit}
 table{width:100%;border-collapse:collapse}
 canvas{display:block;max-width:100%}
-.dashboard{display:grid;grid-template-columns:260px 1fr;grid-template-rows:64px 1fr;height:100dvh}
+.dashboard{display:grid;grid-template-columns:260px minmax(0,1fr);grid-template-rows:64px 1fr;height:100dvh;min-width:0}
 .sidebar{grid-row:1/-1;padding:var(--space-6);border-right:1px solid var(--color-border);background:var(--color-surface);overflow-y:auto;overscroll-behavior:contain}
-.header{grid-column:2;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-6);border-bottom:1px solid var(--color-border);background:var(--color-surface);z-index:10}
-.main{grid-column:2;padding:var(--space-6);overflow-y:auto;overscroll-behavior:contain}
+.header{grid-column:2;min-width:0;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-6);border-bottom:1px solid var(--color-border);background:var(--color-surface);z-index:10}
+.main{grid-column:2;min-width:0;padding:var(--space-6);overflow-y:auto;overscroll-behavior:contain}
 .brand{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-8)}
 .logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(79,152,163,.25),rgba(85,145,199,.18));border:1px solid rgba(79,152,163,.3);flex-shrink:0;font-size:1.3rem}
 .brand h1{font-size:var(--text-lg);line-height:1.1;margin:0}
@@ -67,6 +67,7 @@ canvas{display:block;max-width:100%}
 .status-pill.loading{background:rgba(253,171,67,.15);color:var(--color-orange);border-color:rgba(253,171,67,.3)}
 .status-pill.err{background:rgba(209,99,167,.15);color:var(--color-error);border-color:rgba(209,99,167,.3)}
 .theme-toggle,.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border:1px solid var(--color-border);background:var(--color-surface);padding:.55rem .9rem;border-radius:var(--radius-lg);transition:background .15s;white-space:nowrap;font-size:var(--text-sm)}
+.menu-toggle{display:none;place-items:center;width:42px;height:42px;flex:0 0 42px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface-offset);color:var(--color-text);font-size:1.3rem;line-height:1}
 .btn.primary{background:var(--color-primary);color:var(--color-text-inverse);border-color:transparent}
 .btn:hover,.theme-toggle:hover{background:var(--color-surface-offset)}
 .btn.primary:hover{background:var(--color-primary-hover)}
@@ -140,10 +141,21 @@ canvas{display:block;max-width:100%}
   .toolbar{grid-template-columns:1fr 1fr}
   .checks-grid,.charts-grid,.kpi-grid{grid-template-columns:1fr}
 }
-@media(max-width:700px){
+@media(max-width:760px){
   html,body{overflow:auto}
-  .dashboard{display:block;height:auto}
-  .sidebar{display:none}
+  .dashboard{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;height:auto;min-height:100dvh}
+  .header,.main{grid-column:1}
+  .header{min-height:64px;height:auto;padding:var(--space-3);gap:var(--space-2);flex-wrap:wrap}
+  .header>.topbar:first-child{flex:1 1 100%;min-width:0;gap:var(--space-2)}
+  .header>.topbar:last-child{width:100%;justify-content:flex-end}
+  .menu-toggle{display:inline-grid}
+  .brand{display:flex}
+  .brand h1,.brand p,.market-copy,.nav-label{display:block}
+  .nav-text{display:inline}
+  .sidebar{display:block;position:fixed;inset:0 auto 0 0;width:min(300px,85vw);height:100dvh;z-index:30;transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s;box-shadow:var(--shadow-md);padding-top:max(var(--space-6),env(safe-area-inset-top));padding-bottom:max(var(--space-6),env(safe-area-inset-bottom))}
+  body.menu-open .sidebar{transform:translateX(0);visibility:visible;transition:transform .22s ease,visibility 0s}
+  body.menu-open{overflow:hidden}
+  .menu-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:20;width:100%;height:100%;border:0;background:rgba(0,0,0,.58);padding:0}
   .main{padding:var(--space-4)}
   .toolbar{grid-template-columns:1fr}
 }
@@ -153,7 +165,7 @@ canvas{display:block;max-width:100%}
 <div class="dashboard">
 
   <!-- SIDEBAR -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation" aria-hidden="false">
     <div class="brand">
       <div class="logo">📈</div>
       <div>
@@ -201,6 +213,7 @@ canvas{display:block;max-width:100%}
   <!-- HEADER -->
   <header class="header">
     <div class="topbar">
+      <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" onclick="toggleMenu()">☰</button>
       <span class="chip">📊 NSE / NIFTY500</span>
       <span class="chip" id="dataAsOf" style="display:none" title="The trading day this data's prices actually reflect">—</span>
       <span class="last-updated" id="lastUpdated">—</span>
@@ -536,6 +549,7 @@ canvas{display:block;max-width:100%}
 
   </main>
 </div>
+<button class="menu-backdrop" id="menuBackdrop" type="button" aria-label="Close navigation" hidden onclick="closeMenu()"></button>
 
 <script>
 // ══════════════════════════════════════════
@@ -882,7 +896,38 @@ function resetFilters() {
 // ══════════════════════════════════════════
 // VIEWS
 // ══════════════════════════════════════════
+function toggleMenu() {
+  const isOpen = document.body.classList.contains('menu-open');
+  if (isOpen) closeMenu();
+  else {
+    document.body.classList.add('menu-open');
+    document.getElementById('sidebar').setAttribute('aria-hidden', 'false');
+    document.getElementById('menuToggle').setAttribute('aria-expanded', 'true');
+    document.getElementById('menuToggle').setAttribute('aria-label', 'Close navigation');
+    document.getElementById('menuBackdrop').hidden = false;
+  }
+}
+
+function closeMenu(restoreFocus = false) {
+  document.body.classList.remove('menu-open');
+  const sidebar = document.getElementById('sidebar');
+  const toggle = document.getElementById('menuToggle');
+  sidebar.setAttribute('aria-hidden', String(window.matchMedia('(max-width: 760px)').matches));
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-label', 'Open navigation');
+  document.getElementById('menuBackdrop').hidden = true;
+  if (restoreFocus && window.matchMedia('(max-width: 760px)').matches) toggle.focus();
+}
+
+closeMenu();
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.body.classList.contains('menu-open')) closeMenu(true);
+});
+window.addEventListener('resize', () => closeMenu());
+
 function showView(view) {
+  closeMenu();
   ['overview','watchlist','editor','portfolio'].forEach(v => {
     const el = document.getElementById('view-' + v);
     if (el) el.style.display = v === view ? '' : 'none';
