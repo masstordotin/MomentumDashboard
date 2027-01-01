@@ -644,18 +644,8 @@
       "manualPrice": null,
       "priceUpdatedAt": null,
       "notes": ""
-    },
-    {
-      "id": "id_mycz8zt134omc",
-      "symbol": "AEGISVOPAK",
-      "name": "Aegis Vopak Terminals",
-      "sector": "Oil Gas & Consumable Fuels",
-      "addedDate": "2027-01-01",
-      "addedPrice": 318.9,
-      "manualPrice": null,
-      "priceUpdatedAt": null,
-      "notes": ""
     }
+   
   ],
   "paperTrades": [],
   "holdings": [
