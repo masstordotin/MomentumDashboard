@@ -13,7 +13,7 @@ import math
 import statistics
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from typing import Any, Dict, List, Optional
@@ -28,6 +28,7 @@ YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?ra
 OUTPUT_FILE = "momentum-picks.json"
 NUM_PICKS = 15
 MAX_WORKERS = 6
+SCREEN_PROGRESS_INTERVAL = 15
 YAHOO_REQUEST_TIMEOUT = 12
 YAHOO_REQUEST_RETRIES = 4
 NSE_HISTORY_TIMEOUT = 20
@@ -116,6 +117,8 @@ def fetch_json(url: str, timeout: int = 30) -> Dict[str, Any]:
             # Back off before retrying so the next attempt is less likely to
             # hit the same transient edge/server condition.
             time.sleep(0.75 * (2 ** attempt))
+
+    raise RuntimeError("Yahoo request retry count must be greater than zero")
 
 
 def ema(values: List[float], period: int) -> List[Optional[float]]:
@@ -786,17 +789,37 @@ def main() -> None:
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         futures = {executor.submit(screen_one, meta, bhavcopy_map): meta for meta in universe}
-        for index, future in enumerate(as_completed(futures), start=1):
-            meta = futures[future]
-            try:
-                pick = future.result()
-                if pick:
-                    picks.append(pick)
-            except Exception as exc:
-                print(f"skip {meta['symbol']}: {exc}")
+        pending = set(futures)
+        completed = 0
+        last_progress = time.monotonic()
+        print(f"screening {len(universe)} symbols with {MAX_WORKERS} workers; network requests may take a while")
 
-            if index % 25 == 0 or index == len(universe):
-                print(f"screened {index}/{len(universe)}; candidates={len(picks)}")
+        while pending:
+            done, pending = wait(
+                pending,
+                timeout=SCREEN_PROGRESS_INTERVAL,
+                return_when=FIRST_COMPLETED,
+            )
+            for future in done:
+                meta = futures[future]
+                try:
+                    pick = future.result()
+                    if pick:
+                        picks.append(pick)
+                except Exception as exc:
+                    print(f"skip {meta['symbol']}: {exc}")
+
+                completed += 1
+                if completed % 25 == 0 or completed == len(universe):
+                    print(f"screened {completed}/{len(universe)}; candidates={len(picks)}")
+
+            now = time.monotonic()
+            if pending and now - last_progress >= SCREEN_PROGRESS_INTERVAL:
+                print(
+                    f"screening in progress: {completed}/{len(universe)} finished; "
+                    f"{len(pending)} requests still running"
+                )
+                last_progress = now
 
     # If strict structure filtering produces too few candidates on a quieter day,
     # rerun with the same criteria except the weekly HH/HL requirement relaxed.
