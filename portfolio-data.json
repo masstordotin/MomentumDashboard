@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T07:35:22.111Z",
+  "updatedAt": "2027-01-01T12:36:55.946Z",
   "paperAccount": {
     "startingCapital": 50000,
     "cashBalance": 50000
@@ -619,6 +619,39 @@
       "sector": "Oil Gas & Consumable Fuels",
       "addedDate": "2026-12-27",
       "addedPrice": 196.41,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mycz8nkgg80vz",
+      "symbol": "ENGINERSIN",
+      "name": "Engineers India",
+      "sector": "Construction",
+      "addedDate": "2027-01-01",
+      "addedPrice": 333.65,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mycz8tn605krr",
+      "symbol": "AETHER",
+      "name": "Aether Industries",
+      "sector": "Chemicals",
+      "addedDate": "2027-01-01",
+      "addedPrice": 2084.8,
+      "manualPrice": null,
+      "priceUpdatedAt": null,
+      "notes": ""
+    },
+    {
+      "id": "id_mycz8zt134omc",
+      "symbol": "AEGISVOPAK",
+      "name": "Aegis Vopak Terminals",
+      "sector": "Oil Gas & Consumable Fuels",
+      "addedDate": "2027-01-01",
+      "addedPrice": 318.9,
       "manualPrice": null,
       "priceUpdatedAt": null,
       "notes": ""
