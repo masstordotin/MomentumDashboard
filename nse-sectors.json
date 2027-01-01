@@ -567,6 +567,10 @@
     "name": "Devyani International",
     "sector": "Consumer Services"
   },
+  "DHOOTTRANS": {
+    "name": "Dhoot Transmission",
+    "sector": "Automobile and Auto Components"
+  },
   "DIVISLAB": {
     "name": "Divi's Laboratories",
     "sector": "Healthcare"
@@ -790,10 +794,6 @@
   "HDFCLIFE": {
     "name": "HDFC Life Insurance Company",
     "sector": "Financial Services"
-  },
-  "HEGAM": {
-    "name": "HEG Advanced Materials",
-    "sector": "Capital Goods"
   },
   "HFCL": {
     "name": "HFCL",
